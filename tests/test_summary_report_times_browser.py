@@ -610,3 +610,58 @@ def test_summary_report_uses_horizon_specific_calibration_scores(tmp_path):
     assert predicted == pytest.approx(
         {horizons[0]: scores.mean() / 2, horizons[1]: scores.mean()}
     )
+
+
+def test_summary_report_uses_horizon_specific_discrimination_scores(tmp_path):
+    probs, reals, times, horizons = _inputs()
+    model, scores = next(iter(probs.items()))
+    reversed_probs = {model: scores[::-1]}
+
+    def report(name, predictions, **options):
+        output = create_summary_report_times(
+            predictions,
+            reals,
+            times,
+            horizons,
+            by=0.2,
+            output_file=tmp_path / f"{name}.html",
+            **options,
+        )
+        return _embedded_report(output.read_text(encoding="utf-8"))
+
+    def curve_points(report_spec, horizon):
+        section = next(
+            s for s in report_spec["sections"] if s["id"] == "discrimination"
+        )
+        result = {}
+        for group in section["items"]:
+            for component in group["components"]:
+                spec = component["spec"]
+                ids = {s["id"] for s in spec["series"] if s["horizon"] == horizon}
+                result[group["id"], component["id"]] = [
+                    {key: value for key, value in row.items() if key != "seriesId"}
+                    for row in spec["data"]
+                    if row["seriesId"] in ids
+                ]
+        return result
+
+    baseline = report("baseline", probs)
+    reversed_report = report("reversed", reversed_probs)
+    mixed = report(
+        "mixed",
+        probs,
+        discrimination_probs_by_horizon={
+            horizons[0]: reversed_probs,
+            horizons[1]: probs,
+        },
+    )
+    first = curve_points(mixed, horizons[0])
+    assert len(first) == 8 and all(first.values())
+    assert first == curve_points(reversed_report, horizons[0])
+    assert first != curve_points(baseline, horizons[0])
+    assert curve_points(mixed, horizons[1]) == curve_points(baseline, horizons[1])
+    assert [
+        section for section in mixed["sections"] if section["id"] != "discrimination"
+    ] == [
+        section for section in baseline["sections"] if section["id"] != "discrimination"
+    ]
