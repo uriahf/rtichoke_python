@@ -88,6 +88,7 @@ def create_summary_report_times(
     n_bins: int = 10,
     binning: str = "rank",
     calibration_probs_by_horizon: dict[float, dict[str, np.ndarray]] | None = None,
+    discrimination_probs_by_horizon: dict[float, dict[str, np.ndarray]] | None = None,
 ) -> Path:
     """Create a canonical browser time-dependent model-performance summary report.
 
@@ -133,8 +134,11 @@ def create_summary_report_times(
     calibration_probs_by_horizon : dict, optional
         Calibration predictions keyed by horizon, then by the model or
         population names in ``probs``. Include every requested horizon.
-        Vectors follow the same subject order as ``probs``. Other report
-        sections use ``probs``.
+        Vectors follow the same subject order as ``probs``.
+    discrimination_probs_by_horizon : dict, optional
+        Predictions for ROC, precision-recall, gains, and lift, keyed by horizon
+        and then by the names in ``probs``. Include every requested horizon and
+        preserve subject order. Defaults to using ``probs`` at every horizon.
 
     Returns
     -------
@@ -144,20 +148,25 @@ def create_summary_report_times(
     if heuristics_sets is None:
         heuristics_sets = [dict(_DEFAULT_TIME_HEURISTICS[0])]
 
-    if calibration_probs_by_horizon is not None:
-        if set(calibration_probs_by_horizon) != set(fixed_time_horizons):
+    for section, predictions_by_horizon in (
+        ("Calibration", calibration_probs_by_horizon),
+        ("Discrimination", discrimination_probs_by_horizon),
+    ):
+        if predictions_by_horizon is None:
+            continue
+        if set(predictions_by_horizon) != set(fixed_time_horizons):
             raise ValueError(
-                "Calibration predictions must match the requested horizons."
+                f"{section} predictions must match the requested horizons."
             )
-        for horizon, predictions in calibration_probs_by_horizon.items():
+        for horizon, predictions in predictions_by_horizon.items():
             if predictions.keys() != probs.keys():
                 raise ValueError(
-                    f"Calibration prediction keys at horizon {horizon} must match probs."
+                    f"{section} prediction keys at horizon {horizon} must match probs."
                 )
             for name, values in predictions.items():
                 if values.ndim != 1 or values.shape != probs[name].shape:
                     raise ValueError(
-                        f"Calibration vector for {name!r} at horizon {horizon} must match probs."
+                        f"{section} vector for {name!r} at horizon {horizon} must match probs."
                     )
 
     metadata = _build_evaluation_metadata(probs, reals, times)
@@ -222,30 +231,61 @@ def create_summary_report_times(
     calib_smooth_spec = calibration_spec("smooth")
     calib_discrete_spec = calibration_spec("discrete")
 
+    def discrimination_data(default: pl.DataFrame, dimension: str) -> pl.DataFrame:
+        if discrimination_probs_by_horizon is None:
+            return default
+        return pl.concat(
+            [
+                prepare_performance_data_times(
+                    discrimination_probs_by_horizon[horizon],
+                    reals,
+                    times,
+                    fixed_time_horizons=[horizon],
+                    heuristics_sets=heuristics_sets,
+                    stratified_by=(dimension,),
+                    by=by,
+                )
+                for horizon in dict.fromkeys(fixed_time_horizons)
+            ]
+        )
+
+    discrimination_thresh = discrimination_data(
+        perf_data_thresh, "probability_threshold"
+    )
+    discrimination_ppcr = discrimination_data(perf_data_ppcr, "ppcr")
+
     roc_thresh_spec = _roc_times_v2_spec_from_performance_data(
-        perf_data_thresh, metadata, operating_point_dimension="probability_threshold"
+        discrimination_thresh,
+        metadata,
+        operating_point_dimension="probability_threshold",
     )
     pr_thresh_spec = _precision_recall_times_v2_spec_from_performance_data(
-        perf_data_thresh, metadata, operating_point_dimension="probability_threshold"
+        discrimination_thresh,
+        metadata,
+        operating_point_dimension="probability_threshold",
     )
     gains_thresh_spec = _gains_times_v2_spec_from_performance_data(
-        perf_data_thresh, metadata, operating_point_dimension="probability_threshold"
+        discrimination_thresh,
+        metadata,
+        operating_point_dimension="probability_threshold",
     )
     lift_thresh_spec = _lift_times_v2_spec_from_performance_data(
-        perf_data_thresh, metadata, operating_point_dimension="probability_threshold"
+        discrimination_thresh,
+        metadata,
+        operating_point_dimension="probability_threshold",
     )
 
     roc_ppcr_spec = _roc_times_v2_spec_from_performance_data(
-        perf_data_ppcr, metadata, operating_point_dimension="ppcr"
+        discrimination_ppcr, metadata, operating_point_dimension="ppcr"
     )
     pr_ppcr_spec = _precision_recall_times_v2_spec_from_performance_data(
-        perf_data_ppcr, metadata, operating_point_dimension="ppcr"
+        discrimination_ppcr, metadata, operating_point_dimension="ppcr"
     )
     gains_ppcr_spec = _gains_times_v2_spec_from_performance_data(
-        perf_data_ppcr, metadata, operating_point_dimension="ppcr"
+        discrimination_ppcr, metadata, operating_point_dimension="ppcr"
     )
     lift_ppcr_spec = _lift_times_v2_spec_from_performance_data(
-        perf_data_ppcr, metadata, operating_point_dimension="ppcr"
+        discrimination_ppcr, metadata, operating_point_dimension="ppcr"
     )
 
     decision_curve_spec = _decision_curve_times_v2_spec_from_performance_data(
