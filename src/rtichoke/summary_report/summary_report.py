@@ -190,7 +190,7 @@ def create_summary_report_times(
         by=by,
     )
 
-    calibration_heuristics = heuristics_sets
+    report_heuristics = heuristics_sets
 
     def calibration_spec(method: str) -> dict[str, Any]:
         options: dict[str, Any] = (
@@ -202,7 +202,7 @@ def create_summary_report_times(
                 reals,
                 times,
                 fixed_time_horizons=fixed_time_horizons,
-                heuristics_sets=calibration_heuristics,
+                heuristics_sets=report_heuristics,
                 calibration_type=method,
                 **options,
             )
@@ -213,7 +213,7 @@ def create_summary_report_times(
                     reals,
                     times,
                     fixed_time_horizons=[horizon],
-                    heuristics_sets=calibration_heuristics,
+                    heuristics_sets=report_heuristics,
                     calibration_type=method,
                     **options,
                 )
@@ -241,7 +241,7 @@ def create_summary_report_times(
                     reals,
                     times,
                     fixed_time_horizons=[horizon],
-                    heuristics_sets=heuristics_sets,
+                    heuristics_sets=report_heuristics,
                     stratified_by=(dimension,),
                     by=by,
                 )
