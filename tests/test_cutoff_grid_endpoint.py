@@ -24,7 +24,7 @@ def test_probability_threshold_breaks_match_r_seq_semantics(by, expected):
 
 @pytest.mark.parametrize(
     ("by", "expected_max"),
-    [(0.3, 0.9), (0.4, 0.8), (0.25, 1.0)],
+    [(0.3, 0.9), (0.4, 0.8), (0.25, 1.0), (0.025, 1.0)],
 )
 def test_binary_performance_data_matches_r_cutoff_endpoint(by, expected_max):
     probs = {"model": np.array([0.05, 0.25, 0.45, 0.65, 0.85, 0.95])}
@@ -40,7 +40,7 @@ def test_binary_performance_data_matches_r_cutoff_endpoint(by, expected_max):
 
 @pytest.mark.parametrize(
     ("by", "expected_max"),
-    [(0.3, 0.9), (0.4, 0.8), (0.25, 1.0)],
+    [(0.3, 0.9), (0.4, 0.8), (0.25, 1.0), (0.025, 1.0)],
 )
 def test_time_performance_data_matches_r_cutoff_endpoint(by, expected_max):
     probs = {"model": np.array([0.05, 0.25, 0.45, 0.65, 0.85, 0.95])}

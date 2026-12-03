@@ -11,6 +11,12 @@ def _enum_dataframe(column_name: str, values: Sequence[str]) -> pl.DataFrame:
     return pl.DataFrame({column_name: pl.Series(values, dtype=enum_dtype)})
 
 
+def _probability_strata_decimals(by: float) -> int:
+    # Keep familiar hundredths while distinguishing every finer grid boundary.
+    step = np.format_float_positional(float(by), trim="-")
+    return max(2, len(step.partition(".")[2]))
+
+
 def create_strata_combinations(stratified_by: str, by: float, breaks) -> pl.DataFrame:
     s_by = str(by)
     decimals = len(s_by.split(".")[-1]) if "." in s_by else 0
@@ -31,7 +37,7 @@ def create_strata_combinations(stratified_by: str, by: float, breaks) -> pl.Data
             upper_bound=upper_bound,
             include_lower_bound=include_lower_bound,
             include_upper_bound=include_upper_bound,
-            decimals=2,
+            decimals=_probability_strata_decimals(by),
         )
 
     elif stratified_by == "ppcr":

@@ -1,7 +1,11 @@
 from typing import Dict, Sequence, Union
 import numpy as np
 import polars as pl
-from rtichoke.processing.combinations import create_breaks_values
+from rtichoke.processing.combinations import (
+    _probability_strata_decimals,
+    create_breaks_values,
+    format_strata_column,
+)
 
 
 def _compute_probability_quantile_bin_indices(
@@ -45,11 +49,13 @@ def add_cutoff_strata(data: pl.DataFrame, by: float, stratified_by) -> pl.DataFr
 
             include_upper_bounds = bin_indices == last_bin_index
 
-            strata_prob_labels = np.where(
-                include_upper_bounds,
-                [f"[{lo:.2f}, {hi:.2f}]" for lo, hi in zip(lower_bounds, upper_bounds)],
-                [f"[{lo:.2f}, {hi:.2f})" for lo, hi in zip(lower_bounds, upper_bounds)],
-            ).astype(str)
+            strata_prob_labels = format_strata_column(
+                lower_bound=lower_bounds,
+                upper_bound=upper_bounds,
+                include_lower_bound=np.ones_like(include_upper_bounds),
+                include_upper_bound=include_upper_bounds,
+                decimals=_probability_strata_decimals(by),
+            )
 
             columns_to_add.append(
                 pl.Series("strata_probability_threshold", strata_prob_labels)
