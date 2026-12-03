@@ -665,3 +665,129 @@ def test_summary_report_uses_horizon_specific_discrimination_scores(tmp_path):
     ] == [
         section for section in baseline["sections"] if section["id"] != "discrimination"
     ]
+
+
+def test_summary_report_uses_horizon_specific_utility_scores(tmp_path):
+    probs, reals, times, horizons = _inputs()
+    model, scores = next(iter(probs.items()))
+    reversed_probs = {model: scores[::-1]}
+
+    def report(name, predictions, **options):
+        output = create_summary_report_times(
+            predictions,
+            reals,
+            times,
+            horizons,
+            by=0.2,
+            output_file=tmp_path / f"{name}.html",
+            **options,
+        )
+        return {
+            section["id"]: section
+            for section in _embedded_report(output.read_text(encoding="utf-8"))[
+                "sections"
+            ]
+        }
+
+    def utility_points(sections, horizon):
+        result = {}
+        for item in sections["utility"]["items"]:
+            spec = item["spec"]
+            ids = {s["id"] for s in spec["series"] if s["horizon"] == horizon}
+            result[item["id"]] = [
+                {key: value for key, value in row.items() if key != "seriesId"}
+                for row in spec["data"]
+                if row["seriesId"] in ids
+            ]
+        return result
+
+    baseline = report("baseline", probs)
+    reversed_report = report("reversed", reversed_probs)
+    mixed = report(
+        "mixed",
+        probs,
+        utility_probs_by_horizon={horizons[0]: reversed_probs, horizons[1]: probs},
+    )
+
+    first = utility_points(mixed, horizons[0])
+    assert set(first) == {"decision-curve", "interventions-avoided"}
+    assert all(first.values())
+    assert first == utility_points(reversed_report, horizons[0])
+    unchanged_first = utility_points(baseline, horizons[0])
+    for component_id in first:
+        assert first[component_id] != unchanged_first[component_id]
+    assert utility_points(mixed, horizons[1]) == utility_points(baseline, horizons[1])
+    assert {key: val for key, val in mixed.items() if key != "utility"} == {
+        key: val for key, val in baseline.items() if key != "utility"
+    }
+
+
+@pytest.mark.parametrize(
+    ("predictions", "message"),
+    [
+        (
+            {4.0: {"Model A": np.zeros(10)}},
+            "predictions must match the requested horizons",
+        ),
+        (
+            {4.0: {"other": np.zeros(10)}, 8.0: {"Model A": np.zeros(10)}},
+            "prediction keys at horizon 4.0 must match probs",
+        ),
+        (
+            {4.0: {"Model A": np.zeros(9)}, 8.0: {"Model A": np.zeros(10)}},
+            "vector for 'Model A' at horizon 4.0 must match probs",
+        ),
+    ],
+)
+def test_summary_report_validates_horizon_specific_utility_scores(
+    predictions, message, tmp_path
+):
+    probs, reals, times, horizons = _inputs()
+    output = tmp_path / "invalid.html"
+    with pytest.raises(ValueError, match=f"Utility {message}"):
+        create_summary_report_times(
+            probs,
+            reals,
+            times,
+            horizons,
+            output_file=output,
+            utility_probs_by_horizon=predictions,
+        )
+    assert not output.exists()
+
+
+def test_decision_curve_uses_horizon_risks_even_when_rankings_match(tmp_path):
+    year_one = {"Model A": np.array([0.55, 0.35, 0.25, 0.15])}
+    year_two = {"Model A": np.array([0.85, 0.65, 0.55, 0.25])}
+
+    def decision_curve(name, **options):
+        output = create_summary_report_times(
+            year_two,
+            np.array([1, 1, 0, 0]),
+            np.array([0.5, 1.5, 3.0, 3.0]),
+            [1.0, 2.0],
+            by=0.2,
+            output_file=tmp_path / f"{name}.html",
+            **options,
+        )
+        report = _embedded_report(output.read_text(encoding="utf-8"))
+        utility = next(s for s in report["sections"] if s["id"] == "utility")
+        return next(i["spec"] for i in utility["items"] if i["id"] == "decision-curve")
+
+    def net_benefit_at_cutoff(spec):
+        horizons = {s["id"]: s["horizon"] for s in spec["series"]}
+        return {
+            horizons[row["seriesId"]]: row["netBenefit"]
+            for row in spec["data"]
+            if np.isclose(row["threshold"], 0.4)
+        }
+
+    legacy = decision_curve("legacy")
+    horizon_specific = decision_curve(
+        "horizon-specific", utility_probs_by_horizon={1.0: year_one, 2.0: year_two}
+    )
+    assert net_benefit_at_cutoff(legacy) == pytest.approx({1.0: -1 / 12, 2.0: 1 / 3})
+    assert net_benefit_at_cutoff(horizon_specific) == pytest.approx(
+        {1.0: 0.25, 2.0: 1 / 3}
+    )
+    assert horizon_specific["references"] == legacy["references"]

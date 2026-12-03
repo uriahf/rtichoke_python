@@ -89,6 +89,7 @@ def create_summary_report_times(
     binning: str = "rank",
     calibration_probs_by_horizon: dict[float, dict[str, np.ndarray]] | None = None,
     discrimination_probs_by_horizon: dict[float, dict[str, np.ndarray]] | None = None,
+    utility_probs_by_horizon: dict[float, dict[str, np.ndarray]] | None = None,
 ) -> Path:
     """Create a canonical browser time-dependent model-performance summary report.
 
@@ -139,6 +140,11 @@ def create_summary_report_times(
         Predictions for ROC, precision-recall, gains, and lift, keyed by horizon
         and then by the names in ``probs``. Include every requested horizon and
         preserve subject order. Defaults to using ``probs`` at every horizon.
+    utility_probs_by_horizon : dict, optional
+        Predictions for Decision Curve and Interventions Avoided, keyed by
+        horizon and then by the names in ``probs``. Include every requested
+        horizon and preserve subject order. Defaults to using ``probs`` at every
+        horizon. Does not change the Performance Table or other sections.
 
     Returns
     -------
@@ -151,6 +157,7 @@ def create_summary_report_times(
     for section, predictions_by_horizon in (
         ("Calibration", calibration_probs_by_horizon),
         ("Discrimination", discrimination_probs_by_horizon),
+        ("Utility", utility_probs_by_horizon),
     ):
         if predictions_by_horizon is None:
             continue
@@ -231,13 +238,17 @@ def create_summary_report_times(
     calib_smooth_spec = calibration_spec("smooth")
     calib_discrete_spec = calibration_spec("discrete")
 
-    def discrimination_data(default: pl.DataFrame, dimension: str) -> pl.DataFrame:
-        if discrimination_probs_by_horizon is None:
+    def performance_by_horizon(
+        predictions_by_horizon: dict[float, dict[str, np.ndarray]] | None,
+        default: pl.DataFrame,
+        dimension: Literal["probability_threshold", "ppcr"],
+    ) -> pl.DataFrame:
+        if predictions_by_horizon is None:
             return default
         return pl.concat(
             [
                 prepare_performance_data_times(
-                    discrimination_probs_by_horizon[horizon],
+                    predictions_by_horizon[horizon],
                     reals,
                     times,
                     fixed_time_horizons=[horizon],
@@ -249,10 +260,12 @@ def create_summary_report_times(
             ]
         )
 
-    discrimination_thresh = discrimination_data(
-        perf_data_thresh, "probability_threshold"
+    discrimination_thresh = performance_by_horizon(
+        discrimination_probs_by_horizon, perf_data_thresh, "probability_threshold"
     )
-    discrimination_ppcr = discrimination_data(perf_data_ppcr, "ppcr")
+    discrimination_ppcr = performance_by_horizon(
+        discrimination_probs_by_horizon, perf_data_ppcr, "ppcr"
+    )
 
     roc_thresh_spec = _roc_times_v2_spec_from_performance_data(
         discrimination_thresh,
@@ -288,12 +301,15 @@ def create_summary_report_times(
         discrimination_ppcr, metadata, operating_point_dimension="ppcr"
     )
 
+    utility_thresh = performance_by_horizon(
+        utility_probs_by_horizon, perf_data_thresh, "probability_threshold"
+    )
     decision_curve_spec = _decision_curve_times_v2_spec_from_performance_data(
-        perf_data_thresh, metadata, operating_point_dimension="probability_threshold"
+        utility_thresh, metadata, operating_point_dimension="probability_threshold"
     )
     interventions_avoided_spec = (
         _interventions_avoided_times_v2_spec_from_performance_data(
-            perf_data_thresh,
+            utility_thresh,
             metadata,
             operating_point_dimension="probability_threshold",
         )
