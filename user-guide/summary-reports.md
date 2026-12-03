@@ -115,7 +115,7 @@ Both smooth and discrete calibration use the vectors for the selected horizon.
 
 Pass the same kind of mapping as `utility_probs_by_horizon=calibration_probs_by_horizon` to evaluate each horizon's risk predictions in both **Decision Curve** and **Interventions Avoided**. This changes which subjects cross each probability threshold. Omit the argument to apply the same `probs` vector at every horizon, for example when comparing a single set of predictions against several outcome horizons.
 
-The optional `calibration_probs_by_horizon`, `discrimination_probs_by_horizon`, and `utility_probs_by_horizon` mappings affect only their named sections. The performance tables still use `probs`.
+Each horizon-specific mapping changes only its named section. To use the matching predictions in both Performance Table views, pass the same kind of mapping through `performance_table_probs_by_horizon`. If omitted, the tables use `probs` at every horizon.
 
 
 ## Architectural differences from static reports

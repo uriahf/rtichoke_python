@@ -467,7 +467,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <section id="use-horizon-specific-predictions-in-utility" class="level2">
 <h2 class="anchored" data-anchor-id="use-horizon-specific-predictions-in-utility">Use horizon-specific predictions in Utility</h2>
 <p>Pass the same kind of mapping as <code>utility_probs_by_horizon=calibration_probs_by_horizon</code> to evaluate each horizon’s risk predictions in both <strong>Decision Curve</strong> and <strong>Interventions Avoided</strong>. This changes which subjects cross each probability threshold. Omit the argument to apply the same <code>probs</code> vector at every horizon, for example when comparing a single set of predictions against several outcome horizons.</p>
-<p>The optional <code>calibration_probs_by_horizon</code>, <code>discrimination_probs_by_horizon</code>, and <code>utility_probs_by_horizon</code> mappings affect only their named sections. The performance tables still use <code>probs</code>.</p>
+<p>Each horizon-specific mapping changes only its named section. To use the matching predictions in both Performance Table views, pass the same kind of mapping through <code>performance_table_probs_by_horizon</code>. If omitted, the tables use <code>probs</code> at every horizon.</p>
 </section>
 <section id="architectural-differences-from-static-reports" class="level2">
 <h2 class="anchored" data-anchor-id="architectural-differences-from-static-reports">Architectural differences from static reports</h2>
