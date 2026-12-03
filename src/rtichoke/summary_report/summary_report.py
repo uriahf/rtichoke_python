@@ -90,6 +90,8 @@ def create_summary_report_times(
     calibration_probs_by_horizon: dict[float, dict[str, np.ndarray]] | None = None,
     discrimination_probs_by_horizon: dict[float, dict[str, np.ndarray]] | None = None,
     utility_probs_by_horizon: dict[float, dict[str, np.ndarray]] | None = None,
+    performance_table_probs_by_horizon: dict[float, dict[str, np.ndarray]]
+    | None = None,
 ) -> Path:
     """Create a canonical browser time-dependent model-performance summary report.
 
@@ -145,6 +147,11 @@ def create_summary_report_times(
         horizon and then by the names in ``probs``. Include every requested
         horizon and preserve subject order. Defaults to using ``probs`` at every
         horizon. Does not change the Performance Table or other sections.
+    performance_table_probs_by_horizon : dict, optional
+        Predictions for both Performance Table operating-point views, keyed by
+        horizon and then by the names in ``probs``. Include every requested
+        horizon and preserve subject order. Defaults to using ``probs`` at every
+        horizon. Does not change other sections.
 
     Returns
     -------
@@ -158,6 +165,7 @@ def create_summary_report_times(
         ("Calibration", calibration_probs_by_horizon),
         ("Discrimination", discrimination_probs_by_horizon),
         ("Utility", utility_probs_by_horizon),
+        ("Performance Table", performance_table_probs_by_horizon),
     ):
         if predictions_by_horizon is None:
             continue
@@ -316,10 +324,18 @@ def create_summary_report_times(
     )
 
     table_thresh_spec = _performance_table_times_spec_from_performance_data(
-        perf_data_thresh, metadata
+        performance_by_horizon(
+            performance_table_probs_by_horizon,
+            perf_data_thresh,
+            "probability_threshold",
+        ),
+        metadata,
     )
     table_ppcr_spec = _performance_table_times_spec_from_performance_data(
-        perf_data_ppcr, metadata
+        performance_by_horizon(
+            performance_table_probs_by_horizon, perf_data_ppcr, "ppcr"
+        ),
+        metadata,
     )
 
     event_risk_spec = _event_risk_summary_metrics_spec(
