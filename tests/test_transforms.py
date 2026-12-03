@@ -43,3 +43,19 @@ def test_add_cutoff_strata_unchanged():
     assert "strata_ppcr" in res_ppcr.columns
     assert isinstance(res_ppcr["strata_ppcr"].dtype, pl.Enum)
     assert res_ppcr["strata_ppcr"].to_list() == ["0.2", "0.4", "0.6", "0.8", "1.0"]
+
+
+def test_finer_probability_strata_preserve_cutoff_ties_and_endpoints():
+    scores = [0.0, 0.024, 0.025, 0.075, 0.999, 1.0]
+    data = pl.DataFrame({"reference_group": ["g1"] * len(scores), "probs": scores})
+
+    strata = add_cutoff_strata(data, by=0.025, stratified_by=("probability_threshold",))
+
+    assert strata["strata_probability_threshold"].to_list() == [
+        "[0.000, 0.025)",
+        "[0.000, 0.025)",
+        "[0.025, 0.050)",
+        "[0.075, 0.100)",
+        "[0.975, 1.000]",
+        "[0.975, 1.000]",
+    ]
