@@ -791,3 +791,94 @@ def test_decision_curve_uses_horizon_risks_even_when_rankings_match(tmp_path):
         {1.0: 0.25, 2.0: 1 / 3}
     )
     assert horizon_specific["references"] == legacy["references"]
+
+
+def test_summary_report_uses_horizon_specific_performance_table_scores(tmp_path):
+    probs, reals, times, horizons = _inputs()
+    model, scores = next(iter(probs.items()))
+    reversed_probs = {model: scores[::-1]}
+
+    def report(name, predictions, **options):
+        output = create_summary_report_times(
+            predictions,
+            reals,
+            times,
+            horizons,
+            by=0.2,
+            output_file=tmp_path / f"{name}.html",
+            **options,
+        )
+        return {
+            section["id"]: section
+            for section in _embedded_report(output.read_text(encoding="utf-8"))[
+                "sections"
+            ]
+        }
+
+    def table_rows(sections, horizon):
+        return {
+            group["id"]: [
+                row
+                for row in group["components"][0]["spec"]["rows"]
+                if row["horizon"] == horizon
+            ]
+            for group in sections["performance-table"]["items"]
+        }
+
+    baseline = report("baseline", probs)
+    reversed_report = report("reversed", reversed_probs)
+    mixed = report(
+        "mixed",
+        probs,
+        performance_table_probs_by_horizon={
+            horizons[0]: reversed_probs,
+            horizons[1]: probs,
+        },
+    )
+
+    first = table_rows(mixed, horizons[0])
+    assert set(first) == {
+        "performance-table-probability-threshold",
+        "performance-table-ppcr",
+    }
+    assert all(first.values())
+    assert first == table_rows(reversed_report, horizons[0])
+    old_first = table_rows(baseline, horizons[0])
+    for group in first:
+        assert first[group] != old_first[group]
+    assert table_rows(mixed, horizons[1]) == table_rows(baseline, horizons[1])
+    assert {key: val for key, val in mixed.items() if key != "performance-table"} == {
+        key: val for key, val in baseline.items() if key != "performance-table"
+    }
+
+
+def test_summary_report_table_confusion_counts_at_fixed_cutoff(tmp_path):
+    year_one = {"Model A": np.array([0.55, 0.35, 0.25, 0.15])}
+    year_two = {"Model A": np.array([0.85, 0.65, 0.55, 0.25])}
+    output = create_summary_report_times(
+        year_two,
+        np.array([1, 1, 0, 0]),
+        np.array([0.5, 1.5, 3.0, 3.0]),
+        [1.0, 2.0],
+        by=0.2,
+        output_file=tmp_path / "table.html",
+        performance_table_probs_by_horizon={1.0: year_one, 2.0: year_two},
+    )
+    report = _embedded_report(output.read_text(encoding="utf-8"))
+    section = next(s for s in report["sections"] if s["id"] == "performance-table")
+    group = next(
+        g
+        for g in section["items"]
+        if g["id"] == "performance-table-probability-threshold"
+    )
+    spec = group["components"][0]["spec"]
+    metrics = ("true_positives", "false_positives", "true_negatives", "false_negatives")
+    actual = {}
+    for row in spec["rows"]:
+        if np.isclose(row["operatingPoint"]["value"], 0.4):
+            values = {value["metricId"]: value["estimate"] for value in row["values"]}
+            actual[row["horizon"]] = tuple(values[key] for key in metrics)
+
+    assert set(actual) == {1.0, 2.0}
+    assert actual[1.0] == pytest.approx((1, 0, 3, 0))
+    assert actual[2.0] == pytest.approx((2, 1, 1, 0))
