@@ -334,6 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
   <li><a href="#time-dependent-summary-report" id="toc-time-dependent-summary-report" class="nav-link" data-scroll-target="#time-dependent-summary-report">Time-dependent Summary Report</a>
   <ul class="collapse">
   <li><a href="#use-calibration-predictions-from-each-horizon" id="toc-use-calibration-predictions-from-each-horizon" class="nav-link" data-scroll-target="#use-calibration-predictions-from-each-horizon">Use calibration predictions from each horizon</a></li>
+  <li><a href="#use-horizon-specific-predictions-in-utility" id="toc-use-horizon-specific-predictions-in-utility" class="nav-link" data-scroll-target="#use-horizon-specific-predictions-in-utility">Use horizon-specific predictions in Utility</a></li>
   <li><a href="#architectural-differences-from-static-reports" id="toc-architectural-differences-from-static-reports" class="nav-link" data-scroll-target="#architectural-differences-from-static-reports">Architectural differences from static reports</a></li>
   </ul></li>
   </ul>
@@ -461,7 +462,12 @@ document.addEventListener('DOMContentLoaded', () => {
 <span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    calibration_probs_by_horizon<span class="op">=</span>calibration_probs_by_horizon,</span>
 <span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    output_file<span class="op">=</span><span class="st">"summary_report_times_by_horizon.html"</span>,</span>
 <span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
-<p>Both smooth and discrete calibration use the vectors for the selected horizon. The report continues to use the original <code>probs</code> input for discrimination, utility, and the performance tables.</p>
+<p>Both smooth and discrete calibration use the vectors for the selected horizon.</p>
+</section>
+<section id="use-horizon-specific-predictions-in-utility" class="level2">
+<h2 class="anchored" data-anchor-id="use-horizon-specific-predictions-in-utility">Use horizon-specific predictions in Utility</h2>
+<p>Pass the same kind of mapping as <code>utility_probs_by_horizon=calibration_probs_by_horizon</code> to evaluate each horizon’s risk predictions in both <strong>Decision Curve</strong> and <strong>Interventions Avoided</strong>. This changes which subjects cross each probability threshold. Omit the argument to apply the same <code>probs</code> vector at every horizon, for example when comparing a single set of predictions against several outcome horizons.</p>
+<p>The optional <code>calibration_probs_by_horizon</code>, <code>discrimination_probs_by_horizon</code>, and <code>utility_probs_by_horizon</code> mappings affect only their named sections. The performance tables still use <code>probs</code>.</p>
 </section>
 <section id="architectural-differences-from-static-reports" class="level2">
 <h2 class="anchored" data-anchor-id="architectural-differences-from-static-reports">Architectural differences from static reports</h2>
