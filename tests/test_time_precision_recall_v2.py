@@ -9,6 +9,7 @@ from typing import Any, Iterator, cast
 
 import numpy as np
 import plotly.graph_objects as go
+import polars as pl
 import pytest
 
 from rtichoke import create_precision_recall_curve_times
@@ -145,6 +146,33 @@ def test_time_precision_recall_censoring_and_competing_risk_reference_comes_from
         assert reference["value"] == risk
         assert reference["scope"] == "population_horizon"
         assert reference["type"] == "horizontal"
+
+
+@pytest.mark.parametrize("dimension", ["probability_threshold", "ppcr"])
+def test_time_precision_recall_corrects_only_upper_endpoint_roundoff(dimension):
+    probs, reals, times = _shared_inputs()
+    precision = [0.42, 1.0, 1.0 + 2 * np.spacing(1.0), 1.0 + 1e-6]
+    performance = pl.DataFrame(
+        {
+            "reference_group": ["Model A"] * 4,
+            "fixed_time_horizon": [5.0] * 4,
+            "censoring_heuristic": ["adjusted"] * 4,
+            "competing_heuristic": ["adjusted_as_negative"] * 4,
+            "chosen_cutoff": [0.0, 0.25, 0.5, 0.75],
+            "sensitivity": [1.0, 0.75, 0.5, 0.25],
+            "ppv": precision,
+            "ppcr": [1.0, 0.75, 0.5, 0.25],
+            "real_positives": [1.0] * 4,
+            "n": [6.0] * 4,
+        }
+    )
+    spec = _precision_recall_times_v2_spec_from_performance_data(
+        performance,
+        _build_evaluation_metadata(probs, reals, times),
+        operating_point_dimension=dimension,
+    )
+    assert [row["ppv"] for row in spec["data"]] == [0.42, 1.0, 1.0, 1.0 + 1e-6]
+    assert performance["ppv"].to_list() == precision
 
 
 def test_time_precision_recall_renderers_preserve_plotly_default_and_browser(

@@ -600,11 +600,16 @@ def _precision_recall_times_v2_spec_from_performance_data(
             str(row["censoring_heuristic"]),
             str(row["competing_heuristic"]),
         )
+        ppv = row["ppv"]
+        # AJ-based counts can place mathematically perfect precision a few ULPs
+        # above 1, which the browser spec rejects. Leave other values untouched.
+        if 1.0 < ppv <= 1.0 + 8 * math.ulp(1.0):
+            ppv = 1.0
         datum = {
             "seriesId": series_ids[key],
             "cutoff": row["chosen_cutoff"],
             "sensitivity": row["sensitivity"],
-            "ppv": row["ppv"],
+            "ppv": ppv,
         }
         if "ppcr" in row:
             datum["ppcr"] = row["ppcr"]
